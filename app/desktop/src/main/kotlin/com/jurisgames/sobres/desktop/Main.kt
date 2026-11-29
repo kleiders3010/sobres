@@ -149,7 +149,7 @@ fun main(args: Array<String>) {
                 runCatching { node.requiredUpdate(VERSION_CODE, channel) }.getOrNull()
             }
             SobresApp(node, required = required, decodeImage = Images::decode, onPickImage = { done ->
-                val dialog = FileDialog(null as Frame?, tr("Add an image"), FileDialog.LOAD).apply {
+                val dialog = FileDialog(window, tr("Add an image"), FileDialog.LOAD).apply {
                     setFilenameFilter { _, name -> name.lowercase().substringAfterLast('.') in setOf("jpg", "jpeg", "png", "gif", "bmp", "webp") }
                     isVisible = true
                 }
@@ -160,7 +160,7 @@ fun main(args: Array<String>) {
                 // Desktop: onto the clipboard, ready to paste into any chat.
                 java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(link), null)
             }, onRestore = {
-                val dialog = FileDialog(null as Frame?, tr("Restore from a backup file"), FileDialog.LOAD).apply { isVisible = true }
+                val dialog = FileDialog(window, tr("Restore from a backup file"), FileDialog.LOAD).apply { isVisible = true }
                 val file = dialog.file?.let { File(dialog.directory, it) }
                 if (file != null) {
                     val bytes = file.readBytes()
@@ -170,7 +170,7 @@ fun main(args: Array<String>) {
                 }
             }, onSaveBackup = {
                 // U-S7: every budget in one file, the format Restore reads (locked with the backup password if one is set).
-                val dialog = FileDialog(null as Frame?, tr("Save a backup file"), FileDialog.SAVE).apply { file = "Sobres-${java.time.LocalDate.now()}.ktbackup"; isVisible = true }
+                val dialog = FileDialog(window, tr("Save a backup file"), FileDialog.SAVE).apply { file = "Sobres-${java.time.LocalDate.now()}.ktbackup"; isVisible = true }
                 // and says how it went (S4-4: a failed save said nothing)
                 dialog.file?.let { File(dialog.directory, it) }?.let { f ->
                     val ok = runCatching { node.writeBackup(f.path) }.isSuccess
@@ -178,7 +178,7 @@ fun main(args: Array<String>) {
                 }
             }, onRestoreWith = { bytes, pw -> restoreInto(bytes, pw) }, onExport = { l ->
                 // The activity as a spreadsheet file (one line per envelope part).
-                val dialog = FileDialog(null as Frame?, tr("Export {name}", "name" to l.name), FileDialog.SAVE).apply { file = "${com.jurisgames.sobres.core.exportFileStem(l.name)}.csv"; isVisible = true }
+                val dialog = FileDialog(window, tr("Export {name}", "name" to l.name), FileDialog.SAVE).apply { file = "${com.jurisgames.sobres.core.exportFileStem(l.name)}.csv"; isVisible = true }
                 dialog.file?.let { File(dialog.directory, it) }?.writeText(node.exportCsv(l.id))
             })
         }

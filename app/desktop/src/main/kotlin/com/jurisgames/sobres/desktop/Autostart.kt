@@ -27,7 +27,7 @@ object Autostart {
     fun desktopEntry(launcher: String): String = """
         |[Desktop Entry]
         |Type=Application
-        |Name=Tasks
+        |Name=Sobres
         |Exec=${commandLine(launcher)}
         |X-GNOME-Autostart-enabled=true
         |NoDisplay=true
@@ -35,8 +35,11 @@ object Autostart {
 
     private fun linuxEntry(): File {
         val config = System.getenv("XDG_CONFIG_HOME")?.let { File(it) } ?: File(System.getProperty("user.home"), ".config")
-        return File(config, "autostart/juristasks.desktop")
+        return File(config, "autostart/${NAME.lowercase()}.desktop")
     }
+
+    /** Where every fork of the to-do app wrote its entry until 2026-11-29 (the same file for all of them). */
+    private fun oldLinuxEntry(): File = File(linuxEntry().parentFile, "juristasks.desktop")
 
     /** Make the system match the setting. Returns false when there's nothing to register. */
     fun apply(enabled: Boolean, launcher: String? = launcher()): Boolean {
@@ -49,6 +52,8 @@ object Autostart {
         }
         val entry = linuxEntry()
         return runCatching {
+            // the shared old file goes only when it starts this program (another app may own it)
+            oldLinuxEntry().takeIf { it.isFile && it.readText().contains(commandLine(exe)) }?.delete()
             if (enabled) {
                 entry.parentFile.mkdirs()
                 entry.writeText(desktopEntry(exe))

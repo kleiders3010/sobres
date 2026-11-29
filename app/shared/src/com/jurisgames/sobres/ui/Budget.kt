@@ -541,6 +541,11 @@ private fun EnvelopeEditDialog(b: BudgetView, e: EnvelopeItem?, onClose: () -> U
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(tr("Name")) }, modifier = Modifier.testTag("envName"))
+                // the same name twice is usually two people adding one envelope (APP-RULE 296): said, not blocked
+                b.envelopes.firstOrNull { it.id != e?.id && sameEnvelopeName(it.name, name) }?.let { twin ->
+                    Text(tr("There's already an envelope called “{name}”.", "name" to twin.name), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("envSameName"))
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((k, l) in listOf("m" to "Monthly", "y" to "Yearly", "g" to "Goal")) FilterChip(kind == k, { kind = k }, label = { Text(tr(l)) }, modifier = Modifier.testTag("envKind-$k"))
                 }
@@ -1224,4 +1229,10 @@ internal fun syncLine(s: com.jurisgames.sobres.core.GroupSync, firstRoundDone: B
     val others = s.othersLastMs?.let { tr("the others last synced {when}", "when" to fromMillis(it.toLong()).format(fmt)) }
         ?: tr("the others haven't synced yet")
     return tr("Sent") + " · " + others to false
+}
+
+/** Two envelope names are the same: case, accents and spaces ignored. */
+fun sameEnvelopeName(a: String, b: String): Boolean {
+    fun f(x: String) = java.text.Normalizer.normalize(x.trim().lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").replace(Regex("\\s+"), " ")
+    return f(a).isNotEmpty() && f(a) == f(b)
 }

@@ -482,4 +482,5 @@ val ES: Map<String, String> = mapOf(
     "{x} still to split" to "faltan repartir {x}",
     "Open Sobres" to "Abrir Sobres",
     "This phone is stopping Sobres from syncing in the background, so shared budgets only update while the app is open. To fix it, allow background activity for Sobres in its battery settings." to "Este teléfono no deja que Sobres se sincronice en segundo plano, así que los presupuestos compartidos solo se actualizan con la app abierta. Para arreglarlo, permití la actividad en segundo plano para Sobres en la ajustes de batería.",
+    "There's already an envelope called “{name}”." to "Ya hay un sobre que se llama “{name}”.",
 )
