@@ -8,7 +8,7 @@ class UxGuardsTest {
     /** APP-RULES 137: what an exception says reaches the screen only through userError (the pattern is built, rule 130). */
     @Test
     fun errorsReachTheScreenOnlyThroughUserError() {
-        val raw = Regex("\\b(e|it|err)\\." + "mess" + "age\\b")
+        val raw = Regex("\\b[A-Za-z_][A-Za-z0-9_]*\\." + "mess" + "age\\b") // any name (Cada U-K10: failed.message)
         val roots = listOf("../shared/src", "../android/src/main/java").map(::File)
         val found = mutableListOf<String>()
         var files = 0

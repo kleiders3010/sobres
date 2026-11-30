@@ -50,7 +50,7 @@ fun BackupPasswordDialog(node: KtNode, onClose: () -> Unit) {
         scope.launch {
             val failed = withContext(Dispatchers.IO) { runCatching { node.setBackupPassword(value) }.exceptionOrNull() }
             busy = false
-            if (failed == null) onClose() else error = tr(failed.message ?: "Couldn't save")
+            if (failed == null) onClose() else error = userError(failed, tr("Couldn't save the password. Try again.")) // Cada U-K10 sweep
         }
     }
     AlertDialog(
