@@ -73,6 +73,11 @@ class MainActivity : ComponentActivity() {
                         if (password == null && com.jurisgames.sobres.core.backupNeedsPassword(bytes)) {
                             com.jurisgames.sobres.ui.PendingRestore.bytes = bytes
                             null
+                        } else if (!node.isPristine()) {
+                            // APP-RULES 273/307: this phone is in use: the backup's entries are added to its budgets
+                            val r = node.mergeBackup(bytes, password, java.time.LocalDate.now().toString())
+                            com.jurisgames.sobres.ui.Notice.text = com.jurisgames.sobres.ui.mergedText(r)
+                            null
                         } else app.restoreFrom(bytes, password)
                     }
                     if (restored != null) {
@@ -133,11 +138,11 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent.createChooser(send, tr("Export {name}", "name" to l.name)))
             })
             // Only someone with a shared list is told about shared lists (cold UX review U-T5).
-            var blocked by remember { mutableStateOf(app.node.groups().any { !it.personal } && BackgroundCheck.shouldExplain(this@MainActivity)) }
+            var blocked by remember { mutableStateOf((app.node.groups().any { !it.personal } || app.node.devices().size > 1) && BackgroundCheck.shouldExplain(this@MainActivity)) }
             if (blocked) androidx.compose.material3.AlertDialog(
                 onDismissRequest = { blocked = false },
                 title = { androidx.compose.material3.Text(tr("Updates only while the app is open")) },
-                text = { androidx.compose.material3.Text(tr("This phone is stopping Sobres from syncing in the background, so shared budgets only update while the app is open. To fix it, allow background activity for Sobres in its battery settings.")) },
+                text = { androidx.compose.material3.Text(tr("This phone is stopping Sobres from syncing in the background, so shared budgets and your other devices only update while the app is open. To fix it, allow background activity for Sobres in its battery settings.")) },
                 confirmButton = {
                     androidx.compose.material3.TextButton(onClick = { blocked = false; BackgroundCheck.openSettings(this@MainActivity) }, modifier = androidx.compose.ui.Modifier.testTag("bgSettings")) {
                         androidx.compose.material3.Text(tr("Battery settings"))

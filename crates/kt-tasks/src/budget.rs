@@ -1673,3 +1673,76 @@ mod tests {
         assert_eq!(t.note.chars().count(), MAX_TEXT);
     }
 }
+
+/// A backup's budget added into a budget here (APP-RULES 273/307, Cada U-K2 sweep): envelopes and accounts join by
+/// id, else by name, else are added; each transaction keeps its id (pointing at the joined envelopes and accounts),
+/// so the same file twice adds nothing. Repeating entries are not copied (they would post again here). Returns
+/// (envelopes and accounts added, transactions added, transactions already here).
+pub fn merge_into(doc: &LoroDoc, envs: &[Envelope], accts: &[Account], txs: &[Tx], today: &str) -> Result<(usize, usize, usize)> {
+    let here = budget(doc, today);
+    let mut emap: BTreeMap<String, String> = BTreeMap::new();
+    let mut amap: BTreeMap<String, String> = BTreeMap::new();
+    let mut made = 0;
+    for e in envs {
+        let id = if let Some(h) = here.envelopes.iter().find(|h| h.id == e.id || h.name.trim().to_lowercase() == e.name.trim().to_lowercase()) {
+            h.id.clone()
+        } else {
+            made += 1;
+            set_envelope(doc, None, &e.name, e.amount, &e.kind, e.due.as_deref(), &e.group)?
+        };
+        emap.insert(e.id.clone(), id);
+    }
+    for a in accts {
+        let id = if let Some(h) = here.accounts.iter().find(|h| h.id == a.id || h.name.trim().to_lowercase() == a.name.trim().to_lowercase()) {
+            h.id.clone()
+        } else {
+            made += 1;
+            set_account(doc, None, &a.name, &a.kind, a.start)?
+        };
+        amap.insert(a.id.clone(), id);
+    }
+    let have: std::collections::BTreeSet<String> = transactions(doc).into_iter().map(|t| t.id).collect();
+    let (mut added, mut same) = (0, 0);
+    for t in txs {
+        if have.contains(&t.id) {
+            same += 1;
+            continue;
+        }
+        let acct = |x: &str| if x.is_empty() { Some(String::new()) } else { amap.get(x).cloned() };
+        let (Some(account), Some(to)) = (acct(&t.account), acct(&t.to)) else { continue };
+        let Some(parts) = t.parts.iter().map(|(e, c)| emap.get(e).map(|id| (id.clone(), *c))).collect::<Option<Vec<_>>>() else { continue };
+        let input = TxInput { kind: t.kind.clone(), date: t.date.clone(), amount: t.amount, account: account.clone(), to: to.clone(), payee: t.payee.clone(), note: t.note.clone(), parts: parts.clone() };
+        if validate(doc, &input).is_err() {
+            continue;
+        }
+        let copy = Tx { account, to, parts, by_peer: None, edit_peer: None, payee: clip(&t.payee), note: clip(&t.note), ..t.clone() };
+        restore_tx(doc, &copy)?;
+        added += 1;
+    }
+    Ok((made, added, same))
+}
+
+#[cfg(test)]
+mod merge_tests {
+    use super::*;
+
+    #[test]
+    fn a_backup_merges_into_a_budget_in_use() {
+        // pinned: a person who already started on the new phone restores last month's backup
+        let today = "2026-11-30";
+        let old = LoroDoc::new();
+        let food = set_envelope(&old, None, "Food", 40_000, "m", None, "").unwrap();
+        let bank = set_account(&old, None, "Bank", "bank", 100_000).unwrap();
+        let t = |amt: i64, d: &str| TxInput { kind: "exp".into(), date: d.into(), amount: amt, account: bank.clone(), to: String::new(), payee: "Shop".into(), note: String::new(), parts: vec![(food.clone(), amt)] };
+        set_tx(&old, None, &t(1_500, "2026-11-02"), "Ana", 1).unwrap();
+        set_tx(&old, None, &t(2_500, "2026-11-09"), "Ana", 2).unwrap();
+        let new = LoroDoc::new();
+        set_envelope(&new, None, "food", 40_000, "m", None, "").unwrap();
+        set_account(&new, None, "Bank", "bank", 100_000).unwrap();
+        let ob = budget(&old, today);
+        let (m, a, s) = merge_into(&new, &ob.envelopes, &ob.accounts, &transactions(&old), today).unwrap();
+        assert_eq!((m, a, s), (0, 2, 0), "the envelope and account join the ones here by name");
+        assert_eq!(transactions(&new).len(), 2);
+        assert_eq!(merge_into(&new, &ob.envelopes, &ob.accounts, &transactions(&old), today).unwrap(), (0, 0, 2), "the same file twice adds nothing");
+    }
+}

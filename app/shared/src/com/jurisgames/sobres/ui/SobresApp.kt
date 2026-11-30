@@ -399,7 +399,8 @@ private fun MenuPanel(env: Env, a: MenuActions, compact: Boolean) {
         val pristine = remember(node, env.version) { node.isPristine() }
         // U-S7: a backup can be made, not only restored. Restore stays for a fresh install (it replaces this device's start).
         if (env.onSaveBackup != null && !pristine) MenuRow(tr("Save a backup file"), "saveBackup", env.onSaveBackup)
-        if (env.onRestore != null && pristine) MenuRow(tr("Restore from a backup"), "restore", env.onRestore)
+        // APP-RULES 273 (Cada U-K2 sweep): Restore always; on a device in use it adds the backup's entries to what is here
+        if (env.onRestore != null) MenuRow(tr("Restore from a backup file"), "restore", env.onRestore)
         MenuRow(tr("Settings"), "settingsOpen", a.settings)
         // in the menu itself, not only inside Settings (Kleider, 2026-11-21: "Make sure users always have an easy way to give feedback or report bugs on ALL our apps")
         MenuRow(tr("Send feedback"), "feedbackMenu", a.feedback)

@@ -466,6 +466,45 @@ impl App {
         Ok(kt_engine::replica::backup::seal_file(b"KTL1", b"kt/tasklist/v1", &body))
     }
 
+    /// Sobres (APP-RULES 273/307, Cada U-K2 sweep): a backup opened on a device already in use. The device keeps
+    /// its identity and budgets; each budget in the backup goes into the one here with the same name (or becomes a
+    /// new budget), transaction by transaction, so the same file twice adds nothing. Every document is checked in
+    /// the import sandbox first. Returns (budgets added, transactions added, transactions already here).
+    pub fn merge_backup(&self, b: &kt_engine::replica::backup::Backup, today: &str) -> Result<(usize, usize, usize)> {
+        type Found = (String, Vec<crate::budget::Envelope>, Vec<crate::budget::Account>, Vec<crate::budget::Tx>);
+        let mut found: Vec<Found> = Vec::new();
+        {
+            let r = self.lock();
+            for g in &b.groups {
+                for (_, _, snap) in &g.docs {
+                    let Ok(doc) = r.load_untrusted_snapshot(snap) else { continue };
+                    if doc_kind(&doc).as_deref() != Some("list") {
+                        continue;
+                    }
+                    let bud = crate::budget::budget(&doc, today);
+                    found.push((crate::list_name(&doc), bud.envelopes, bud.accounts, crate::budget::transactions(&doc)));
+                }
+            }
+        }
+        let (mut budgets, mut added, mut same) = (0, 0, 0);
+        for (name, envs, accts, txs) in found {
+            let name = if name.trim().is_empty() { "Budget".to_string() } else { name };
+            let here = self.lists().into_iter().find(|l| l.name.trim().eq_ignore_ascii_case(name.trim()));
+            let list = match here {
+                Some(l) => l,
+                None if envs.is_empty() && accts.is_empty() && txs.is_empty() => continue,
+                None => {
+                    budgets += 1;
+                    self.create_list(None, &name)?
+                }
+            };
+            let (_, a, s) = self.edit(&list, |d| crate::budget::merge_into(d, &envs, &accts, &txs, today))?;
+            added += a;
+            same += s;
+        }
+        Ok((budgets, added, same))
+    }
+
     /// Import a `.tasklist` file as a new list in `group` (or the personal group). The
     /// history stays in the file; the new list starts from its current state.
     pub fn import_list_file(&self, group: Option<GroupId>, bytes: &[u8]) -> Result<ListInfo> {

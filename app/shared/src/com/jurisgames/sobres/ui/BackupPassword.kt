@@ -110,3 +110,10 @@ fun RestorePasswordDialog(backup: ByteArray, onRestore: (String) -> Unit, onCanc
         },
     )
 }
+
+/** APP-RULES 307: what a restore on a device in use added. */
+fun mergedText(r: com.jurisgames.sobres.core.MergedItem): String = when {
+    r.added == 0u && r.budgets == 0u -> tr("Nothing new in that backup: its entries are already here")
+    r.budgets == 0u -> if (r.added == 1u) tr("Added 1 entry from the backup") else tr("Added {n} entries from the backup", "n" to r.added)
+    else -> tr("Added {n} entries from the backup ({b} new budgets)", "n" to r.added, "b" to r.budgets)
+}

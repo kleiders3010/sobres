@@ -1208,6 +1208,7 @@ fun FirstBudget(env: Env, onLinkThis: () -> Unit, onJoin: () -> Unit, onMenu: ((
             TextButton(onClick = onLinkThis, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("firstLink")) {
                 Text(tr("Link to my own other phone or computer"))
             }
+            env.onRestore?.let { r -> TextButton(onClick = r, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("firstRestore")) { Text(tr("Restore from a backup file")) } }
         }
     }
 }

@@ -937,6 +937,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_finish_reconcile(
     ): Int
+    external fun uniffi_kt_ffi_checksum_method_ktnode_merge_backup(
+    ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_move_envelope(
     ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_payees(
@@ -1193,6 +1195,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_kt_ffi_fn_method_ktnode_finish_reconcile(`ptr`: Long,`listId`: RustBuffer.ByValue,`accountId`: RustBuffer.ByValue,`date`: RustBuffer.ByValue,`statement`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
+    external fun uniffi_kt_ffi_fn_method_ktnode_merge_backup(`ptr`: Long,`backup`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`today`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_kt_ffi_fn_method_ktnode_move_envelope(`ptr`: Long,`listId`: RustBuffer.ByValue,`envelopeId`: RustBuffer.ByValue,`afterId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_kt_ffi_fn_method_ktnode_payees(`ptr`: Long,`listId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1686,6 +1690,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_kt_ffi_checksum_method_ktnode_finish_reconcile() and 0xFFFF) != 21456) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_kt_ffi_checksum_method_ktnode_merge_backup() and 0xFFFF) != 48591) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_kt_ffi_checksum_method_ktnode_move_envelope() and 0xFFFF) != 51446) {
@@ -3391,6 +3398,12 @@ public interface KtNodeInterface {
      * `statement`). Returns how many entries became reconciled.
      */
     fun `finishReconcile`(`listId`: kotlin.String, `accountId`: kotlin.String, `date`: kotlin.String, `statement`: kotlin.Long): kotlin.UInt
+    
+    /**
+     * Restore a backup on a device already in use: its entries are added to the budgets here with the same names
+     * (new budgets for the others); the same file twice adds nothing.
+     */
+    fun `mergeBackup`(`backup`: kotlin.ByteArray, `password`: kotlin.String?, `today`: kotlin.String): MergedItem
     
     fun `moveEnvelope`(`listId`: kotlin.String, `envelopeId`: kotlin.String, `afterId`: kotlin.String?)
     
@@ -5144,6 +5157,27 @@ open class KtNode: Disposable, AutoCloseable, KtNodeInterface
     
 
     
+    /**
+     * Restore a backup on a device already in use: its entries are added to the budgets here with the same names
+     * (new budgets for the others); the same file twice adds nothing.
+     */
+    @Throws(KtException::class)override fun `mergeBackup`(`backup`: kotlin.ByteArray, `password`: kotlin.String?, `today`: kotlin.String): MergedItem {
+            return FfiConverterTypeMergedItem.lift(
+    callWithHandle {
+    uniffiRustCallWithError(KtException) { _status ->
+    UniffiLib.uniffi_kt_ffi_fn_method_ktnode_merge_backup(
+        it,
+        
+        FfiConverterByteArray.lower(`backup`),
+        FfiConverterOptionalString.lower(`password`),
+        FfiConverterString.lower(`today`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(KtException::class)override fun `moveEnvelope`(`listId`: kotlin.String, `envelopeId`: kotlin.String, `afterId`: kotlin.String?)
         = 
     callWithHandle {
@@ -6365,6 +6399,58 @@ public object FfiConverterTypeListItem: FfiConverterRustBuffer<ListItem> {
             FfiConverterUByte.write(value.`vivid`, buf)
             FfiConverterOptionalString.write(value.`icon`, buf)
             FfiConverterString.write(value.`listType`, buf)
+    }
+}
+
+
+
+/**
+ * What a restore on a device in use added (APP-RULES 273/307).
+ */
+data class MergedItem (
+    /**
+     * Budgets made for the backup's budgets that had no namesake here.
+     */
+    var `budgets`: kotlin.UInt
+    , 
+    /**
+     * Entries added, and entries already here.
+     */
+    var `added`: kotlin.UInt
+    , 
+    var `same`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMergedItem: FfiConverterRustBuffer<MergedItem> {
+    override fun read(buf: ByteBuffer): MergedItem {
+        return MergedItem(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MergedItem) = (
+            FfiConverterUInt.allocationSize(value.`budgets`) +
+            FfiConverterUInt.allocationSize(value.`added`) +
+            FfiConverterUInt.allocationSize(value.`same`)
+    )
+
+    override fun write(value: MergedItem, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`budgets`, buf)
+            FfiConverterUInt.write(value.`added`, buf)
+            FfiConverterUInt.write(value.`same`, buf)
     }
 }
 
