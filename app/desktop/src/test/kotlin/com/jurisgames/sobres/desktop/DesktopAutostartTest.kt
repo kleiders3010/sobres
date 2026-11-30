@@ -17,7 +17,7 @@ class DesktopAutostartTest {
     fun startsInTheTray() {
         check(Autostart.commandLine("C:\\Program Files\\Tasks\\Tasks.exe") == "\"C:\\Program Files\\Tasks\\Tasks.exe\" --background")
         val entry = Autostart.desktopEntry("/opt/tasks/bin/Tasks")
-        check("Name=Sobres" in entry && "Name=Tasks" !in entry) { entry } // pinned: its own name; every fork shared Name=Tasks in one file until 2026-11-29
+        check(entry.lines().filter { it.startsWith("Name=") } == listOf("Name=Sobres")) { entry } // pinned: its own name, once (every fork shared one name and file until 2026-11-29)
         check(entry.contains("Exec=\"/opt/tasks/bin/Tasks\" --background")) { entry }
         check(entry.startsWith("[Desktop Entry]"))
     }
