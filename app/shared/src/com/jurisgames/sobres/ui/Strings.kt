@@ -44,7 +44,7 @@ val CORE_WORDS: Map<String?, String> = mapOf(
     "wrong backup password" to "Wrong backup password.",
     "password too short" to "The password is too short.",
     "no link code found for these words: check them, or it may have expired" to "No link code has these words. Check them; a code also stops working after a while.",
-    "This is a device link code, not an invite. Open ☰ › Link to my other device." to "This is a device link code, not an invite. Open ☰ › Link to my other device.",
+    "This is a device link code, not an invite. Open ☰ › Enter a link code." to "This is a device link code, not an invite. Open ☰ › Enter a link code.",
     "This is an invite to a budget, not a device link. Open ☰ › Join a shared budget." to "This is an invite to a budget, not a device link. Open ☰ › Join a shared budget.",
     "This isn't a Sobres backup file." to "This isn't a Sobres backup file.",
 )
@@ -53,11 +53,15 @@ val CORE_WORDS: Map<String?, String> = mapOf(
 fun shortName(s: String): String = s.replace(".", "")
 
 /** The other device's account summary ("Ana's phone · 2 lists (Groceries, Chores)") is made in its language. */
-fun trSummary(s: String): String = if (!Lang.spanish) s else s
-    .replace("no lists yet", "todavía sin listas")
-    .replace(Regex("""\b1 list \("""), "1 lista (")
-    .replace(Regex("""\b(\d+) lists \("""), "$1 listas (")
-    .replace("a device", "un dispositivo")
+fun trSummary(s: String): String {
+    // APP-RULES 275: the engine says "budgets"; an older Sobres on the other device still says "lists"
+    val en = s.replace("no lists yet", "no budgets yet").replace(Regex("""\b1 list \("""), "1 budget (").replace(Regex("""\b(\d+) lists \("""), "$1 budgets (")
+    return if (!Lang.spanish) en else en
+        .replace("no budgets yet", "todavía sin presupuestos")
+        .replace(Regex("""\b1 budget \("""), "1 presupuesto (")
+        .replace(Regex("""\b(\d+) budgets \("""), "$1 presupuestos (")
+        .replace("a device", "un dispositivo")
+}
 
 val ES: Map<String, String> = mapOf(
     "1 entry could not be read (made by a different app) and counts nowhere" to "1 movimiento no se pudo leer (lo hizo otra app) y no cuenta en ningún lado",
@@ -87,7 +91,6 @@ val ES: Map<String, String> = mapOf(
     "Start my budget" to "Empezar mi presupuesto",
     "Or" to "O",
     "Join someone's budget" to "Unirme al presupuesto de alguien",
-    "Link to my own other phone or computer" to "Vincular con mi otro teléfono o computadora",
     "Not in an envelope yet" to "Sin repartir",
     "Put your money in envelopes: tap Fill" to "Repartí tu plata en sobres: tocá Llenar",
     "Undo someone's changes…" to "Deshacer cambios de alguien…",
@@ -138,11 +141,7 @@ val ES: Map<String, String> = mapOf(
     "the others last synced {when}" to "los demás sincronizaron por última vez {when}",
     "the others haven't synced yet" to "los demás todavía no sincronizaron",
     "Sent" to "Enviado",
-    "Link another device" to "Vincular otro dispositivo",
-    "On your other device, open ☰ › Link to my other device, then enter this code or scan it." to "En tu otro dispositivo abrí ☰ › Vincular con mi otro dispositivo y escribí este código o escanealo.",
-    "Your devices ({n}) · Link another device" to "Tus dispositivos ({n}) · Vincular otro",
-    "Link to my other device" to "Vincular con mi otro dispositivo",
-    "This is a device link code, not an invite. Open ☰ › Link to my other device." to "Esto es un código para vincular un dispositivo, no una invitación. Abrí ☰ › Vincular con mi otro dispositivo.",
+    "This is a device link code, not an invite. Open ☰ › Enter a link code." to "Esto es un código para vincular un dispositivo, no una invitación. Abrí ☰ › Escribir un código para vincular.",
     "Undo recent changes" to "Deshacer cambios recientes",
     "Last hour" to "Última hora",
     "Last day" to "Último día",
@@ -286,8 +285,6 @@ val ES: Map<String, String> = mapOf(
     "Asked to join {group} (from {who}). You're let in as soon as they're online." to
         "Pediste entrar a {group} (de {who}). Entrás apenas esa persona esté conectada.",
     "That code didn't work. Check it with the person who sent it." to "Ese código no funcionó. Revisalo con quien te lo mandó.",
-    "On your other device, open ☰ › Link this device, then enter this code or scan it." to
-        "En tu otro dispositivo abrí ☰ › Vincular este dispositivo y escribí este código o escanealo.",
     "Invite to {name}" to "Invitar a {name}",
     "Anyone with this link or code can open this budget and join, until it expires. Share it only with the people you invite." to
         "Cualquiera con este enlace o código puede abrir este presupuesto y unirse, hasta que venza. Compartilo solo con quienes invitás.",
@@ -320,12 +317,11 @@ val ES: Map<String, String> = mapOf(
     "Linking: this device joins as soon as your other one is online" to "Vinculando: este dispositivo se une apenas el otro esté conectado",
     "Couldn't link. Try again." to "No se pudo vincular. Probá de nuevo.",
     "Link" to "Vincular",
-    "Link this device" to "Vincular este dispositivo",
     "Code or link from your other device" to "Código o enlace de tu otro dispositivo",
     "Scan QR code" to "Escanear código QR",
     // messages from the core
     "no link code found for these words: check them, or it may have expired" to "No hay un código de vínculo con esas palabras: revisalas, o puede haber vencido",
-    "this is a device link code, not an invite: use it to link this device to your account" to "Esto es un vínculo de dispositivo, no una invitación: usalo en ☰ › Vincular este dispositivo",
+    "this is a device link code, not an invite: use it to link this device to your account" to "Esto es un vínculo de dispositivo, no una invitación: usalo en ☰ › Escribir un código para vincular",
 
     // undo someone's changes
     "Undo someone's changes" to "Deshacer los cambios de alguien",
@@ -486,4 +482,18 @@ val ES: Map<String, String> = mapOf(
     "Added 1 entry from the backup" to "Se agregó 1 movimiento desde la copia",
     "Added {n} entries from the backup" to "Se agregaron {n} movimientos desde la copia",
     "Added {n} entries from the backup ({b} new budgets)" to "Se agregaron {n} movimientos desde la copia ({b} presupuestos nuevos)",
+    "Show a link code" to "Mostrar un código para vincular",
+    "Enter a link code" to "Escribir un código para vincular",
+    "On your other device, open Sobres and tap Enter a link code (on its first screen or in its menu), then type this code or scan it." to "En tu otro dispositivo, abrí Sobres y tocá Escribir un código para vincular (en su primera pantalla o en su menú), y escribí este código o escanealo.",
+    "Your devices ({n})" to "Tus dispositivos ({n})",
+    "Your devices" to "Tus dispositivos",
+    "These devices have your budgets and get every change." to "Estos dispositivos tienen tus presupuestos y reciben cada cambio.",
+    "{name} (this device)" to "{name} (este dispositivo)",
+    "This device" to "Este dispositivo",
+    "Another device" to "Otro dispositivo",
+    "that device" to "ese dispositivo",
+    "Remove {name}?" to "¿Quitar {name}?",
+    "It stops getting new changes. What it already has stays on it until it is reset or Sobres is uninstalled there." to "Deja de recibir cambios nuevos. Lo que ya tiene queda ahí hasta que se restablezca o se desinstale Sobres en ese dispositivo.",
+    "Removed {name}" to "Se quitó {name}",
+    "Couldn't remove it. Try again." to "No se pudo quitar. Probá de nuevo.",
 )

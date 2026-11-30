@@ -57,7 +57,7 @@ class DesktopLinkTest {
         rule.onNodeWithTag("linkFind").performClick()
         rule.waitUntil(30_000) { rule.onAllNodes(hasTestTag("linkPreview")).fetchSemanticsNodes().isNotEmpty() }
         // The other side's own words are shown as theirs, in quotes, next to fixed words of ours (safety audit round 4, T6).
-        rule.onNode(hasTestTag("linkPreview") and hasText("“Alex” (Pixel 7 · 1 list (Groceries))", substring = true)).assertExists()
+        rule.onNode(hasTestTag("linkPreview") and hasText("“Alex” (Pixel 7 · 1 budget (Groceries))", substring = true)).assertExists() // pinned: APP-RULES 275, the app's noun
         rule.onNodeWithTag("linkGo").performClick()
         rule.waitUntil(30_000) { rule.onAllNodes(hasTestTag("linkResult") and hasText("Linking", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         check(desk.isLinking())
@@ -73,7 +73,7 @@ class DesktopLinkTest {
         check(desk.displayName() == "Alex")
         check(phone.recentLinks().single().name == "Alex's PC")
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("list-Groceries")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNode(hasTestTag("linkDevice") and hasText("Your devices (2)", substring = true)).assertExists()
+        rule.onNode(hasTestTag("devices") and hasText("Your devices (2)", substring = true)).assertExists()
         check(desk.devices().map { it.name }.toSet() == setOf("Pixel 7", "Alex's PC"))
         phone.close()
         desk.close()

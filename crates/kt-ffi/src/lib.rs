@@ -1694,7 +1694,7 @@ impl KtNode {
     pub fn join_code(&self, words: String) -> Result<JoinResult, KtError> {
         let shared = kt_net::invite_net::parse_shared(&words).map_err(fail)?;
         if shared.kind == Some(CodeKind::Link) {
-            return Err(fail("This is a device link code, not an invite. Open ☰ › Link to my other device."));
+            return Err(fail("This is a device link code, not an invite. Open ☰ › Enter a link code."));
         }
         let code = shared.code;
         let direct: Vec<_> = shared.direct.into_iter().collect();
@@ -1703,7 +1703,7 @@ impl KtNode {
             let found = kt_net::invite_net::fetch(&layers, &code, CodeKind::Invite, &direct, Duration::from_millis(0)).await;
             let Some((rec, _)) = found else {
                 if kt_net::invite_net::fetch(&layers, &code, CodeKind::Link, &[], Duration::from_millis(0)).await.is_some() {
-                    return Err(fail("This is a device link code, not an invite. Open ☰ › Link to my other device."));
+                    return Err(fail("This is a device link code, not an invite. Open ☰ › Enter a link code."));
                 }
                 // Not out there yet, or no connection right now: keep looking.
                 self.add_pending_lookup(&words);

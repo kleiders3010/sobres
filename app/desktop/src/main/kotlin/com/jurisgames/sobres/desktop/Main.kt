@@ -55,14 +55,16 @@ fun restoreNode(old: KtNode, backup: ByteArray, password: String? = null): Resul
 
 private fun isWindows() = System.getProperty("os.name").lowercase().contains("win")
 
-/** The tray icon: a plain check-mark disc (drawn, no image files). */
+/** The tray icon: Sobres's own mark (store/icon-512.png: an envelope), drawn (APP-RULES 281). */
 private object TrayIcon : Painter() {
     override val intrinsicSize = Size(64f, 64f)
     override fun DrawScope.onDraw() {
-        drawCircle(Color(0xFF3F6FD8))
+        drawCircle(Color(0xFF2E7D5B))
         val w = size.width
-        drawLine(Color.White, Offset(w * 0.28f, w * 0.52f), Offset(w * 0.44f, w * 0.68f), strokeWidth = w * 0.1f)
-        drawLine(Color.White, Offset(w * 0.44f, w * 0.68f), Offset(w * 0.74f, w * 0.34f), strokeWidth = w * 0.1f)
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.06f, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        drawRect(Color.White, topLeft = Offset(w * 0.26f, w * 0.33f), size = Size(w * 0.48f, w * 0.34f), style = stroke)
+        drawLine(Color.White, Offset(w * 0.27f, w * 0.35f), Offset(w * 0.5f, w * 0.53f), strokeWidth = w * 0.06f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(Color.White, Offset(w * 0.5f, w * 0.53f), Offset(w * 0.73f, w * 0.35f), strokeWidth = w * 0.06f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
     }
 }
 

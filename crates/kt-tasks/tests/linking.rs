@@ -110,7 +110,7 @@ fn a_desktop_links_to_a_phone_and_undo_takes_it_back() {
     net.round(&[&phone]);
     let rec = net.lookup(&code);
     assert_eq!(rec.inviter_name, "Alex");
-    assert_eq!(rec.group_name, "Pixel 7 · 2 lists (Chores, Groceries)");
+    assert_eq!(rec.group_name, "Pixel 7 · 2 budgets (Chores, Groceries)");
     desk.begin_link(&rec).unwrap();
     assert_eq!(desk.linking(), Some(phone.personal_group()));
 

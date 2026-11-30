@@ -379,7 +379,7 @@ impl Replica {
     pub fn begin_join(&mut self, rec: &InviteRecord) -> Result<()> {
         if rec.kind == CodeKind::Link {
             return Err(Error::Rejected(
-                "this is a device link code, not an invite: use it under \"Link this device\" to join your own account".into(),
+                "this is a device link code, not an invite: use it under \"Enter a link code\" to join your own account".into(),
             ));
         }
         self.begin(rec)

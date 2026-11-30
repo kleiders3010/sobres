@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -176,7 +177,7 @@ class Env(
 /** The list shown last, per device (a plain file next to the app's data). */
 private fun lastListFile(node: KtNode) = File(node.dataDir(), "ui-last-list")
 
-private enum class Dialog { Settings, Join, LinkThis, LinkCode, NewList, Rename, Style, Undo, Feedback }
+private enum class Dialog { Devices, Settings, Join, LinkThis, LinkCode, NewList, Rename, Style, Undo, Feedback }
 
 @Composable
 private fun Home(env: Env, openedCode: String?) {
@@ -235,6 +236,7 @@ private fun Home(env: Env, openedCode: String?) {
         linkCode = { dialog = Dialog.LinkCode },
         settings = { dialog = Dialog.Settings },
         feedback = { dialog = Dialog.Feedback },
+        devices = { dialog = Dialog.Devices },
     )
     val listMenu = ListActions(
         share = { current?.let(::share) },
@@ -295,6 +297,7 @@ private fun Home(env: Env, openedCode: String?) {
                         linkCode = { scope.launch { drawer.close() }; menu.linkCode() },
                         settings = { scope.launch { drawer.close() }; menu.settings() },
                         feedback = { scope.launch { drawer.close() }; menu.feedback() },
+                        devices = { scope.launch { drawer.close() }; menu.devices() },
                     ), compact = false)
                 }
             }) {
@@ -324,12 +327,13 @@ private fun Home(env: Env, openedCode: String?) {
         // scanned here, from the other device's own screen (safety audit round 4, T6).
         Dialog.LinkThis -> LinkThisDialog(env, opened?.contains("/link") == true, scope) { dialog = null }
         Dialog.LinkCode -> runCatching { node.linkCode() }.getOrNull()?.let { info ->
-            CodeDialog(tr("Link another device"), tr("On your other device, open ☰ › Link to my other device, then enter this code or scan it."), info, env.onShare) { dialog = null }
+            CodeDialog(tr("Show a link code"), tr("On your other device, open Sobres and tap Enter a link code (on its first screen or in its menu), then type this code or scan it."), info, env.onShare) { dialog = null }
         }
         Dialog.NewList -> NewListDialog(env, onCreated = { open(it); dialog = null }, onClose = { dialog = null })
         Dialog.Rename -> current?.let { l -> RenameDialog(l.name, onDone = { n -> runCatching { node.renameList(l.id, n) }.onSuccess { dialog = null }.onFailure { e -> scope.launch { snackbar.showSnackbar(userError(e, tr("Couldn't save. Try again."))) } }; env.changed() }, onClose = { dialog = null }) }
         Dialog.Style -> current?.let { l -> StyleDialog(node, l, onDone = env.changed, onClose = { dialog = null }) }
         Dialog.Undo -> current?.let { l -> UndoDialog(node, l, onDone = env.changed, onClose = { dialog = null }) }
+        Dialog.Devices -> DevicesDialog(env) { dialog = null }
         Dialog.Feedback -> FeedbackDialog(node, onSent = { dialog = null; scope.launch { snackbar.showSnackbar(tr("Thanks! Your message was sent.")) } }, onClose = { dialog = null })
         null -> {}
     }
@@ -348,7 +352,7 @@ private fun Home(env: Env, openedCode: String?) {
     invite?.let { (name, info) -> CodeDialog(tr("Invite to {name}", "name" to name), tr("Anyone with this link or code can open this budget and join, until it expires. Share it only with the people you invite."), info, env.onShare, node) { invite = null } }
 }
 
-class MenuActions(val join: () -> Unit, val linkThis: () -> Unit, val linkCode: () -> Unit, val settings: () -> Unit, val feedback: () -> Unit)
+class MenuActions(val join: () -> Unit, val linkThis: () -> Unit, val linkCode: () -> Unit, val settings: () -> Unit, val feedback: () -> Unit, val devices: () -> Unit = {})
 class ListActions(val share: () -> Unit, val rename: () -> Unit, val style: () -> Unit, val undo: () -> Unit, val delete: () -> Unit)
 
 @Composable
@@ -393,9 +397,12 @@ private fun MenuPanel(env: Env, a: MenuActions, compact: Boolean) {
         if (isLinking) {
             Text(tr("Linking: this device joins your other one as soon as it's online"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).testTag("linkingStatus"))
         } else {
-            MenuRow(if (devices.size > 1) tr("Your devices ({n}) · Link another device", "n" to devices.size) else tr("Link another device"), "linkDevice", a.linkCode)
-            if (devices.size <= 1) MenuRow(tr("Link to my other device"), "linkThis", a.linkThis)
+            // APP-RULES 275 (Cada U-K9 sweep): the two link actions are named by what the person does on this device
+            MenuRow(tr("Show a link code"), "linkDevice", a.linkCode)
+            if (devices.size <= 1) MenuRow(tr("Enter a link code"), "linkThis", a.linkThis)
         }
+        // APP-RULES 274: the devices that have it all, each removable (a lost or sold phone)
+        if (devices.size > 1) MenuRow(tr("Your devices ({n})", "n" to devices.size), "devices", a.devices)
         val pristine = remember(node, env.version) { node.isPristine() }
         // U-S7: a backup can be made, not only restored. Restore stays for a fresh install (it replaces this device's start).
         if (env.onSaveBackup != null && !pristine) MenuRow(tr("Save a backup file"), "saveBackup", env.onSaveBackup)
@@ -583,7 +590,7 @@ private fun LinkThisDialog(env: Env, fromLink: Boolean, scope: CoroutineScope, o
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(tr("Close")) } },
-        title = { Text(tr("Link to my other device")) },
+        title = { Text(tr("Enter a link code")) },
         text = {
             Column {
                 if (fromLink) Text(tr("For safety, a device is linked only with the code shown on your other device: type it or scan it here."), modifier = Modifier.testTag("linkFromLink"))
@@ -595,3 +602,43 @@ private fun LinkThisDialog(env: Env, fromLink: Boolean, scope: CoroutineScope, o
         },
     )
 }
+
+/** APP-RULES 274 (Cada U-K9 sweep): every device that has your budgets; another one can be removed (a lost or sold phone). */
+@Composable
+private fun DevicesDialog(env: Env, onClose: () -> Unit) {
+    val node = env.node
+    val devices = remember(node, env.version) { node.devices() }
+    var removing by remember { mutableStateOf<com.jurisgames.sobres.core.DeviceItem?>(null) }
+    var said by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = onClose, modifier = Modifier.testTag("devicesDone")) { Text(tr("Done")) } },
+        title = { Text(tr("Your devices")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("These devices have your budgets and get every change."), style = MaterialTheme.typography.bodyMedium)
+                for (d in devices) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (d.thisDevice) tr("{name} (this device)", "name" to d.name.ifBlank { tr("This device") }) else d.name.ifBlank { tr("Another device") },
+                        Modifier.weight(1f).testTag("device-" + d.name), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!d.thisDevice) TextButton(onClick = { removing = d }, modifier = Modifier.testTag("removeDevice-" + d.name)) { Text(tr("Remove"), color = MaterialTheme.colorScheme.error) }
+                }
+                if (said.isNotEmpty()) Text(said, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("devicesSaid"))
+            }
+        },
+    )
+    removing?.let { d ->
+        val who = d.name.ifBlank { tr("that device") }
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(tr("Remove {name}?", "name" to who)) },
+            text = { Text(tr("It stops getting new changes. What it already has stays on it until it is reset or Sobres is uninstalled there.")) },
+            confirmButton = { TextButton(onClick = {
+                said = runCatching { node.unlinkDevice(d.id) }.fold({ tr("Removed {name}", "name" to who) }, { userError(it, tr("Couldn't remove it. Try again.")) })
+                removing = null
+                env.changed()
+            }, modifier = Modifier.testTag("removeDeviceGo")) { Text(tr("Remove"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr("Cancel")) } },
+        )
+    }
+}
+

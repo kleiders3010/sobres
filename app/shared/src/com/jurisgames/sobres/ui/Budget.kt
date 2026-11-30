@@ -1206,7 +1206,7 @@ fun FirstBudget(env: Env, onLinkThis: () -> Unit, onJoin: () -> Unit, onMenu: ((
             OutlinedButton(onClick = onJoin, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("firstJoin")) { Text(tr("Join someone's budget")) }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onLinkThis, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("firstLink")) {
-                Text(tr("Link to my own other phone or computer"))
+                Text(tr("Enter a link code"))
             }
             env.onRestore?.let { r -> TextButton(onClick = r, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("firstRestore")) { Text(tr("Restore from a backup file")) } }
         }
