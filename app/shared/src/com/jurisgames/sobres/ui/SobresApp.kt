@@ -242,6 +242,19 @@ private fun Home(env: Env, openedCode: String?) {
         share = { current?.let(::share) },
         rename = { dialog = Dialog.Rename },
         style = { dialog = Dialog.Style },
+        // while nobody has joined, sharing can be taken back (Olla U-O8, APP-RULE 152); Undo shares it again
+        stopShare = {
+            current?.let { l ->
+                runCatching { node.unshareList(l.id) }.onSuccess { p ->
+                    open(p)
+                    env.changed()
+                    scope.launch {
+                        val r = snackbar.showSnackbar(tr("{name} is on this device only again. The invite no longer opens it.", "name" to l.name), actionLabel = tr("Undo"), duration = SnackbarDuration.Long)
+                        if (r == SnackbarResult.ActionPerformed) share(p)
+                    }
+                }.onFailure { e -> scope.launch { snackbar.showSnackbar(userError(e, tr("Couldn't stop sharing"))) } }
+            }
+        },
         undo = { dialog = Dialog.Undo },
         delete = { current?.let(::deleteList) },
     )
@@ -353,7 +366,7 @@ private fun Home(env: Env, openedCode: String?) {
 }
 
 class MenuActions(val join: () -> Unit, val linkThis: () -> Unit, val linkCode: () -> Unit, val settings: () -> Unit, val feedback: () -> Unit, val devices: () -> Unit = {})
-class ListActions(val share: () -> Unit, val rename: () -> Unit, val style: () -> Unit, val undo: () -> Unit, val delete: () -> Unit)
+class ListActions(val share: () -> Unit, val rename: () -> Unit, val style: () -> Unit, val undo: () -> Unit, val delete: () -> Unit, val stopShare: () -> Unit = {})
 
 @Composable
 private fun SidebarRow(l: ListItem?, selected: Boolean, label: String? = null, onClick: () -> Unit) {

@@ -285,6 +285,7 @@ fun BudgetPane(
             Row(Modifier.padding(start = if (onMenu != null) 52.dp else 16.dp, end = 8.dp).testTag("waitingJoin"), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Invite made. Waiting for someone to join."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
                 TextButton(onClick = listMenu.share) { Text(tr("Show invite")) }
+                TextButton(onClick = listMenu.stopShare, modifier = Modifier.testTag("stopShare")) { Text(tr("Stop sharing")) }
             }
         }
         if (shared && people.size > 1) {

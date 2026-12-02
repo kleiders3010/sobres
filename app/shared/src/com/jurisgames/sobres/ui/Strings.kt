@@ -40,6 +40,7 @@ fun userError(e: Throwable?, fallback: String): String {
 
 /** The engine's messages that reach people, in the app's own words (the keys are the engine's text). */
 val CORE_WORDS: Map<String?, String> = mapOf(
+    "someone already joined, so it stays shared" to "Someone already joined, so it stays shared.", // built: the engine's message (unshare_list), matched in userError
     "not a backup file" to "This isn't a Sobres backup file.",
     "wrong backup password" to "Wrong backup password.",
     "password too short" to "The password is too short.",
@@ -96,6 +97,10 @@ val ES: Map<String, String> = mapOf(
     "Undo someone's changes…" to "Deshacer cambios de alguien…",
     "Invite made. Waiting for someone to join." to "Invitación creada. Esperando que alguien se una.",
     "Show invite" to "Ver invitación",
+    "Stop sharing" to "Dejar de compartir",
+    "{name} is on this device only again. The invite no longer opens it." to "{name}: otra vez solo en este dispositivo. La invitación ya no lo abre.",
+    "Couldn't stop sharing" to "No se pudo dejar de compartir",
+    "Someone already joined, so it stays shared." to "Alguien ya se unió, así que se sigue compartiendo.",
     "Delete {name} for everyone?" to "¿Borrar {name} para todos?",
     "It is shared: it goes from every device that joined it, with all its entries." to "Está compartido: se borra de todos los dispositivos que se unieron, con todos sus movimientos.",
     "It goes from {people}'s devices too, with all its entries." to "También se borra de los dispositivos de {people}, con todos sus movimientos.",

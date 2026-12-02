@@ -909,6 +909,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_unlink_device(
     ): Int
+    external fun uniffi_kt_ffi_checksum_method_ktnode_unshare_list(
+    ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_upcoming_reminders(
     ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_waiting_backup(
@@ -1167,6 +1169,8 @@ internal object UniffiLib {
     ): Int
     external fun uniffi_kt_ffi_fn_method_ktnode_unlink_device(`ptr`: Long,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_kt_ffi_fn_method_ktnode_unshare_list(`ptr`: Long,`listId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_kt_ffi_fn_method_ktnode_upcoming_reminders(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_kt_ffi_fn_method_ktnode_waiting_backup(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1648,6 +1652,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_kt_ffi_checksum_method_ktnode_unlink_device() and 0xFFFF) != 3021) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_kt_ffi_checksum_method_ktnode_unshare_list() and 0xFFFF) != 58217) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_kt_ffi_checksum_method_ktnode_upcoming_reminders() and 0xFFFF) != 16775) {
@@ -3340,6 +3347,13 @@ public interface KtNodeInterface {
     fun `unlinkDevice`(`deviceId`: kotlin.String)
     
     /**
+     * Stop sharing a list nobody else has joined yet (Olla U-O8): it moves back into the personal group, so the
+     * invite no longer opens it. Once someone has joined, it stays shared (their copy can't be taken back).
+     * Returns the list as it is now (its ID changes when it moves).
+     */
+    fun `unshareList`(`listId`: kotlin.String): ListItem
+    
+    /**
      * Reminders of open tasks from an hour ago on, across all lists, soonest first: at most
      * [`REMINDERS_PER_LIST`] from one list and [`REMINDERS_MAX`] in all (the soonest ones).
      */
@@ -4907,6 +4921,26 @@ open class KtNode: Disposable, AutoCloseable, KtNodeInterface
 }
     }
     
+    
+
+    
+    /**
+     * Stop sharing a list nobody else has joined yet (Olla U-O8): it moves back into the personal group, so the
+     * invite no longer opens it. Once someone has joined, it stays shared (their copy can't be taken back).
+     * Returns the list as it is now (its ID changes when it moves).
+     */
+    @Throws(KtException::class)override fun `unshareList`(`listId`: kotlin.String): ListItem {
+            return FfiConverterTypeListItem.lift(
+    callWithHandle {
+    uniffiRustCallWithError(KtException) { _status ->
+    UniffiLib.uniffi_kt_ffi_fn_method_ktnode_unshare_list(
+        it,
+        
+        FfiConverterString.lower(`listId`),_status)
+}
+    }
+    )
+    }
     
 
     

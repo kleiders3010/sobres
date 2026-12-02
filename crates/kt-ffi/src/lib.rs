@@ -1618,6 +1618,23 @@ impl KtNode {
         Ok(self.list_item(moved))
     }
 
+    /// Stop sharing a list nobody else has joined yet (Olla U-O8): it moves back into the personal group, so the
+    /// invite no longer opens it. Once someone has joined, it stays shared (their copy can't be taken back).
+    /// Returns the list as it is now (its ID changes when it moves).
+    pub fn unshare_list(&self, list_id: String) -> Result<ListItem, KtError> {
+        let l = self.list(&list_id)?;
+        let personal = self.app.personal_group();
+        if l.group == personal {
+            return Ok(self.list_item(l));
+        }
+        if self.app.people(&l).len() > 1 {
+            return Err(fail("someone already joined, so it stays shared"));
+        }
+        let moved = self.app.move_list(&l, personal).map_err(fail)?;
+        self.notify();
+        Ok(self.list_item(moved))
+    }
+
     /// Attach an image (the app compresses it first, e.g. JPEG). Returns its ID.
     pub fn add_image(&self, list_id: String, task_id: String, bytes: Vec<u8>) -> Result<String, KtError> {
         let l = self.list(&list_id)?;
