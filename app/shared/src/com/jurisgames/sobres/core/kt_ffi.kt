@@ -959,6 +959,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_set_envelope(
     ): Int
+    external fun uniffi_kt_ffi_checksum_method_ktnode_set_fills(
+    ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_set_repeating(
     ): Int
     external fun uniffi_kt_ffi_checksum_method_ktnode_set_tx(
@@ -1219,6 +1221,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_kt_ffi_fn_method_ktnode_set_envelope(`ptr`: Long,`listId`: RustBuffer.ByValue,`envelopeId`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`amount`: Long,`kind`: RustBuffer.ByValue,`due`: RustBuffer.ByValue,`group`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_kt_ffi_fn_method_ktnode_set_fills(`ptr`: Long,`listId`: RustBuffer.ByValue,`on`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_kt_ffi_fn_method_ktnode_set_repeating(`ptr`: Long,`listId`: RustBuffer.ByValue,`repeatId`: RustBuffer.ByValue,`every`: RustBuffer.ByValue,`tx`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_kt_ffi_fn_method_ktnode_set_tx(`ptr`: Long,`listId`: RustBuffer.ByValue,`txId`: RustBuffer.ByValue,`tx`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1727,6 +1731,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_kt_ffi_checksum_method_ktnode_set_envelope() and 0xFFFF) != 681) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_kt_ffi_checksum_method_ktnode_set_fills() and 0xFFFF) != 1491) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_kt_ffi_checksum_method_ktnode_set_repeating() and 0xFFFF) != 16692) {
@@ -3449,6 +3456,11 @@ public interface KtNodeInterface {
     fun `setCurrency`(`listId`: kotlin.String, `currency`: kotlin.String)
     
     fun `setEnvelope`(`listId`: kotlin.String, `envelopeId`: kotlin.String?, `name`: kotlin.String, `amount`: kotlin.Long, `kind`: kotlin.String, `due`: kotlin.String?, `group`: kotlin.String): kotlin.String
+    
+    /**
+     * Set money aside in envelopes (Fill) or use them as spending limits, for everyone in the budget.
+     */
+    fun `setFills`(`listId`: kotlin.String, `on`: kotlin.Boolean)
     
     /**
      * Start (`repeat_id` None) or change a repeating entry; `tx.date` is its first date. Call
@@ -5374,6 +5386,24 @@ open class KtNode: Disposable, AutoCloseable, KtNodeInterface
 
     
     /**
+     * Set money aside in envelopes (Fill) or use them as spending limits, for everyone in the budget.
+     */
+    @Throws(KtException::class)override fun `setFills`(`listId`: kotlin.String, `on`: kotlin.Boolean)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(KtException) { _status ->
+    UniffiLib.uniffi_kt_ffi_fn_method_ktnode_set_fills(
+        it,
+        
+        FfiConverterString.lower(`listId`),
+        FfiConverterBoolean.lower(`on`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * Start (`repeat_id` None) or change a repeating entry; `tx.date` is its first date. Call
      * [`Self::post_due`] after it to post what is due.
      */
@@ -5600,6 +5630,11 @@ data class BudgetView (
     var `available`: kotlin.Long
     , 
     var `monthlyNeed`: kotlin.Long
+    , 
+    /**
+     * Envelopes hold money set aside (Fill); off = they are spending limits per month (kt_tasks Budget::fills).
+     */
+    var `fills`: kotlin.Boolean
     
 ){
     
@@ -5622,6 +5657,7 @@ public object FfiConverterTypeBudgetView: FfiConverterRustBuffer<BudgetView> {
             FfiConverterSequenceTypeAccountItem.read(buf),
             FfiConverterLong.read(buf),
             FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -5631,7 +5667,8 @@ public object FfiConverterTypeBudgetView: FfiConverterRustBuffer<BudgetView> {
             FfiConverterSequenceTypeEnvelopeItem.allocationSize(value.`envelopes`) +
             FfiConverterSequenceTypeAccountItem.allocationSize(value.`accounts`) +
             FfiConverterLong.allocationSize(value.`available`) +
-            FfiConverterLong.allocationSize(value.`monthlyNeed`)
+            FfiConverterLong.allocationSize(value.`monthlyNeed`) +
+            FfiConverterBoolean.allocationSize(value.`fills`)
     )
 
     override fun write(value: BudgetView, buf: ByteBuffer) {
@@ -5641,6 +5678,7 @@ public object FfiConverterTypeBudgetView: FfiConverterRustBuffer<BudgetView> {
             FfiConverterSequenceTypeAccountItem.write(value.`accounts`, buf)
             FfiConverterLong.write(value.`available`, buf)
             FfiConverterLong.write(value.`monthlyNeed`, buf)
+            FfiConverterBoolean.write(value.`fills`, buf)
     }
 }
 

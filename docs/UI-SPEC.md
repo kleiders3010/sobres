@@ -67,7 +67,7 @@ Share… · Rename · Currency symbol · Export CSV · Undo changes by… · Del
 ## First launch
 One budget "My budget" with the account "Bank" (balance asked inline: "How much is in it today?") and three example
 envelopes (Groceries, Bills, Fun) the person can rename or delete. Hint over the envelopes: "Give your money jobs:
-tap Fill".
+tap Fill" (since 1.0.8 only once the budget fills: see "Filling is optional").
 
 ## Words
 Envelope / Sobre, Available / Disponible, Fill / Llenar, Spent / Gasté, Got money / Recibí, Move / Mover,
@@ -93,3 +93,14 @@ ticked and reconciled entries) and the difference, green "Matches the statement"
 are made (**Later** keeps them); **Finish** works only at zero and turns the ticked entries into reconciled ones.
 Activity shows a check on a cleared entry and a check in a circle on a reconciled one; the Accounts list says
 "reconciled <date>". Changing the amount, kind or accounts of a cleared entry clears its tick. CSV has a status column.
+
+## Filling is optional (user feedback 2026-12-01, Sobres 1.0.8)
+*"estaria bueno que no sea obligatorio pasar plata a los sobres (sobre todo cuando uno recién empieza con la app). y
+que igualmente cuando se gasta plata de un sobre eso se descuente del total de la cuenta."*
+- The top line is always **In your accounts** (the accounts' total): every spend visibly lowers it.
+- A budget **fills** (envelopes hold money set aside) once anyone used Fill, or after "Fill envelopes (set money
+  aside)" in the budget menu; "Stop filling envelopes" there turns it off (meta `fill`, shared with everyone).
+- Filling: as above, plus the line "Not in an envelope yet" under the total, the Fill hint, Move money, pace.
+- Not filling (a new budget): a monthly envelope is a spending limit: "X left of Y this month" (red when over), bar =
+  spent / amount; yearly and goal envelopes show "Spent X this month". No Fill hint, no "Put it in envelopes now",
+  no "Move between envelopes". Fill stays on the top line; using it turns filling on (Undo turns it off again).

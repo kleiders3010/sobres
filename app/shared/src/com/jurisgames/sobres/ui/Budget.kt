@@ -266,6 +266,11 @@ fun BudgetPane(
                     item(tr("Rename"), "menuRename", listMenu.rename)
                     item(tr("Color and icon"), "styleOpen", listMenu.style)
                     item(tr("Currency symbol"), "currencyOpen") { currency = true }
+                    // filling is optional (user feedback 2026-12-01): envelopes as money set aside, or as spending limits
+                    item(if (b.fills) tr("Stop filling envelopes") else tr("Fill envelopes (set money aside)"), "fillMode") {
+                        runCatching { node.setFills(list.id, !b.fills) }.onFailure { couldNotSave(it) }
+                        env.changed()
+                    }
                     env.onExport?.let { ex -> item(tr("Export for a spreadsheet (CSV)"), "export") { ex(list) } }
                     // U-S25: rolling back a partner's changes was built but unreachable. Safety audit 2026-11-24 S4-1:
                     // undo then knew only task lists ("Nothing to undo" in every budget); history.rs undo_budget now
@@ -358,7 +363,14 @@ fun BudgetPane(
             undoable(msg, undo)
         })
     }
-    fill?.let { extra -> FillDialog(env, list, b, extra, onClose = { fill = null }, onSaved = { id -> fill = null; env.changed(); undoable(tr("Filled")) { node.deleteTx(list.id, id) } }) }
+    fill?.let { extra -> FillDialog(env, list, b, extra, onClose = { fill = null }, onSaved = { id ->
+        fill = null
+        // the first fill turns setting money aside on (it is optional: user feedback 2026-12-01); undo turns it off again
+        val wasOff = !b.fills
+        if (wasOff) runCatching { node.setFills(list.id, true) }
+        env.changed()
+        undoable(tr("Filled")) { node.deleteTx(list.id, id); if (wasOff) node.setFills(list.id, false) }
+    }) }
     openEnv?.let { id ->
         b.envelopes.find { it.id == id }?.let { e ->
             EnvelopeDialog(b, e, activity, onClose = { openEnv = null },
@@ -417,17 +429,25 @@ private fun EnvelopesView(b: BudgetView, accent: Color, onFill: () -> Unit, onOp
     val short = b.available < 0
     LazyColumn(Modifier.fillMaxSize()) {
         item {
+            // User feedback 2026-12-01: a spend must visibly come off the account total, and filling is optional. The
+            // total of the accounts is always on top; "not in an envelope yet" only matters when the budget fills.
+            val inAccounts = b.accounts.fold(0L) { acc, a -> satAdd(acc, a.balance) }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    // U-S3: "Available" read like "money I have"; this is the money no envelope holds yet.
-                    Text(tr("Not in an envelope yet"), style = MaterialTheme.typography.titleMedium)
-                    if (short) Text(tr("Envelopes hold more than your accounts"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-                Text(money(b.available, b.currency), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                    color = if (short) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("available"))
+                Text(tr("In your accounts"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(money(inAccounts, b.currency), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                    color = if (inAccounts < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("inAccounts"))
                 TextButton(onClick = onFill, modifier = Modifier.testTag("fillOpen")) { Text(tr("Fill")) }
             }
-            if (b.envelopes.isNotEmpty() && b.envelopes.all { it.balance == 0L } && b.available > 0) {
+            if (b.fills) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    // U-S3: "Available" read like "money I have"; this is the money no envelope holds yet.
+                    Text(tr("Not in an envelope yet"), style = MaterialTheme.typography.bodyMedium)
+                    if (short) Text(tr("Envelopes hold more than your accounts"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                Text(money(b.available, b.currency), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                    color = if (short) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("available"))
+            }
+            if (b.fills && b.envelopes.isNotEmpty() && b.envelopes.all { it.balance == 0L } && b.available > 0) {
                 Text(tr("Put your money in envelopes: tap Fill"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp).testTag("fillHint"))
             }
             HorizontalDivider(Modifier.padding(top = 4.dp))
@@ -457,8 +477,35 @@ private fun target(e: EnvelopeItem, cur: String): Pair<Long, String> = when (e.k
     else -> e.amount to tr("of {x} a month", "x" to money(e.amount, cur))
 }
 
+/**
+ * A budget that doesn't fill (user feedback 2026-12-01): a monthly envelope is a spending limit, so it shows what is
+ * left of its amount this month; a yearly or goal one shows what was spent this month. (amount shown, line)
+ */
+private fun asLimit(e: EnvelopeItem, cur: String): Pair<Long, String> =
+    if (e.kind == "m" && e.amount > 0) (e.amount - e.spentMonth).let { left ->
+        left to (if (left >= 0) tr("{x} left of {y} this month", "x" to money(left, cur), "y" to money(e.amount, cur))
+            else tr("{x} over {y} this month", "x" to money(-left, cur), "y" to money(e.amount, cur)))
+    } else -e.spentMonth to tr("Spent {x} this month", "x" to money(e.spentMonth, cur))
+
 @Composable
 private fun EnvelopeRow(b: BudgetView, e: EnvelopeItem, accent: Color, onClick: () -> Unit) {
+    if (!b.fills) {
+        val (shown, line) = asLimit(e, b.currency)
+        val over = e.kind == "m" && shown < 0
+        Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp).testTag("env-" + e.name), verticalArrangement = Arrangement.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(e.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(money(if (e.kind == "m" && e.amount > 0) shown else e.spentMonth, b.currency), fontWeight = FontWeight.SemiBold,
+                    color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("bal-" + e.name))
+            }
+            if (e.kind == "m" && e.amount > 0) {
+                Spacer(Modifier.height(4.dp))
+                Bar((e.spentMonth.toFloat() / e.amount).coerceIn(0f, 1f), if (over) MaterialTheme.colorScheme.error else accent)
+            }
+            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("limit-" + e.name))
+        }
+        return
+    }
     val neg = e.balance < 0
     val (of, line) = target(e, b.currency)
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp).testTag("env-" + e.name), verticalArrangement = Arrangement.Center) {
@@ -490,18 +537,21 @@ private fun EnvelopeDialog(b: BudgetView, e: EnvelopeItem, activity: List<TxItem
         title = { Text(e.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(money(e.balance, b.currency), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
+                if (!b.fills) Text(asLimit(e, b.currency).second, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = if (e.kind == "m" && e.amount > 0 && e.spentMonth > e.amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("envBalance"))
+                else Text(money(e.balance, b.currency), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
                     color = if (e.balance < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("envBalance"))
-                if (e.amount > 0) Text(target(e, b.currency).second, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                e.pace?.let { p ->
+                if (e.amount > 0 && b.fills) Text(target(e, b.currency).second, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (b.fills) e.pace?.let { p ->
                     Text(
                         if (p >= 0) tr("On track · {x} ahead", "x" to money(p, b.currency)) else tr("{x} behind", "x" to money(-p, b.currency)),
                         color = if (p >= 0) gainColor() else MaterialTheme.colorScheme.error, modifier = Modifier.testTag("envPace"),
                     )
                 }
-                if (e.kind != "m" && e.monthlyShare > 0) Text(tr("Set aside {x} a month", "x" to money(e.monthlyShare, b.currency)), style = MaterialTheme.typography.bodySmall)
+                if (b.fills && e.kind != "m" && e.monthlyShare > 0) Text(tr("Set aside {x} a month", "x" to money(e.monthlyShare, b.currency)), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onMove, modifier = Modifier.testTag("envMove")) { Text(tr("Move money")) }
+                    if (b.fills) OutlinedButton(onClick = onMove, modifier = Modifier.testTag("envMove")) { Text(tr("Move money")) }
                     OutlinedButton(onClick = onEdit, modifier = Modifier.testTag("envEdit")) { Text(tr("Edit")) }
                 }
                 TextButton(onClick = onDelete, modifier = Modifier.testTag("envDelete")) { Text(tr("Delete envelope"), color = MaterialTheme.colorScheme.error) }
@@ -750,7 +800,7 @@ private fun AddSheet(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((k, l) in KINDS) FilterChip(kind == k, { kind = k }, label = { Text(tr(l)) }, modifier = Modifier.testTag("kind-$k"))
+                    for ((k, l) in KINDS) if (k != "fill" || b.fills || kind == "fill") FilterChip(kind == k, { kind = k }, label = { Text(tr(l)) }, modifier = Modifier.testTag("kind-$k"))
                 }
                 OutlinedTextField(amount, { amount = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done), keyboardActions = enter,
                     label = { Text(tr("Amount")) }, isError = amount.isNotBlank() && cents == null,
@@ -804,7 +854,7 @@ private fun AddSheet(
                         OutlinedTextField(payee, { payee = it }, singleLine = true, label = { Text(tr("From")) },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = enter, modifier = Modifier.fillMaxWidth().testTag("payee"))
                         AccountChips(b, tr("Into"), account, "acct") { account = it }
-                        if (edit == null && every.isEmpty()) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(fillAfter, role = Role.Switch, onValueChange = { fillAfter = it }).testTag("fillAfter"), verticalAlignment = Alignment.CenterVertically) {
+                        if (b.fills && edit == null && every.isEmpty()) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(fillAfter, role = Role.Switch, onValueChange = { fillAfter = it }).testTag("fillAfter"), verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Put it in envelopes now"), Modifier.weight(1f))
                             Switch(fillAfter, null)
                         }

@@ -1,7 +1,7 @@
 //! Sobres: a budget with envelopes, shared (the budget domain on top of a list document).
 //!
 //! Schema (root maps of the document, carried through epochs and rebases like any root map):
-//! - `meta`: `name`, `currency` (display symbol or code, e.g. "$", "€"; empty = none)
+//! - `meta`: `name`, `currency` (display symbol or code, e.g. "$", "€"; empty = none); `fill` ("on"/"off": envelopes hold money set aside, or are spending limits; unset = on once a fill exists)
 //! - `env`: envelope id → map { `name`, `amount` (cents per month; per year for annual; the total
 //!   for a goal), `kind` ("m" monthly, "y" annual, "g" goal), `due` ("YYYY-MM-DD", annual/goal),
 //!   `group` (heading it is listed under), `order` (f64), `gone` (ms when deleted) }
@@ -103,6 +103,10 @@ pub struct Budget {
     pub available: i64,
     /// Sum of the monthly amount every envelope asks for (annual and goal ones as their monthly share).
     pub monthly_need: i64,
+    /// Whether this budget sets money aside in envelopes (Fill). Off: envelopes are spending limits per month and
+    /// nothing has to be filled (user feedback 2026-12-01: "que no sea obligatorio pasar plata a los sobres").
+    /// The meta "fill" ("on"/"off") when someone chose; else on once any fill was ever made.
+    pub fills: bool,
 }
 
 fn new_id() -> String {
@@ -537,7 +541,12 @@ pub fn budget(doc: &LoroDoc, today: &str) -> Budget {
     let total = |it: &mut dyn Iterator<Item = i64>| it.fold(0i64, |a, c| a.saturating_add(c));
     let available = total(&mut accounts.iter().map(|a| a.balance)).saturating_sub(total(&mut envelopes.iter().map(|e| e.balance)));
     let monthly_need = total(&mut envelopes.iter().map(|e| monthly_share(e, today)));
-    Budget { name: crate::list_name(doc), currency: crate::clean_to(&s(&meta, "currency"), 8), envelopes, accounts, available, monthly_need }
+    let fills = match s(&meta, "fill").as_str() {
+        "on" => true,
+        "off" => false,
+        _ => txs.iter().any(|t| t.kind == "fill"),
+    };
+    Budget { name: crate::list_name(doc), currency: crate::clean_to(&s(&meta, "currency"), 8), envelopes, accounts, available, monthly_need, fills }
 }
 
 /// Spending per envelope between two dates (both included), biggest first: (envelope id, cents).
@@ -568,6 +577,13 @@ pub fn account_names(doc: &LoroDoc) -> BTreeMap<String, String> {
 
 pub fn set_currency(doc: &LoroDoc, currency: &str) -> Result<()> {
     doc.get_map("meta").insert("currency", currency.trim().chars().take(8).collect::<String>().as_str()).map_err(loro)?;
+    doc.commit();
+    Ok(())
+}
+
+/// Turn setting money aside in envelopes on or off for everyone in the budget (see [`Budget::fills`]).
+pub fn set_fills(doc: &LoroDoc, on: bool) -> Result<()> {
+    doc.get_map("meta").insert("fill", if on { "on" } else { "off" }).map_err(loro)?;
     doc.commit();
     Ok(())
 }
@@ -1249,6 +1265,27 @@ mod tests {
 
     fn exp(acct: &str, env: &str, c: i64) -> TxInput {
         TxInput { kind: "exp".into(), date: "2026-11-10".into(), amount: c, account: acct.into(), parts: vec![(env.into(), c)], ..Default::default() }
+    }
+
+    /// pinned: filling is optional (user feedback 2026-12-01). A new budget doesn't fill; the first fill turns it on;
+    /// a choice either way is kept; spending lowers the account total in both modes.
+    #[test]
+    fn filling_is_optional() {
+        let d = doc();
+        let bank = set_account(&d, None, "Bank", "bank", 100_000).unwrap();
+        let food = set_envelope(&d, None, "Food", 40_000, "m", None, "").unwrap();
+        let today = "2026-11-10";
+        assert!(!budget(&d, today).fills);
+        set_tx(&d, None, &exp(&bank, &food, 2_500), "Ana", 1).unwrap();
+        let b = budget(&d, today);
+        assert_eq!(b.accounts[0].balance, 97_500);
+        assert_eq!(b.envelopes[0].spent_month, 2_500);
+        set_tx(&d, None, &TxInput { kind: "fill".into(), date: today.into(), parts: vec![(food.clone(), 10_000)], ..Default::default() }, "Ana", 2).unwrap();
+        assert!(budget(&d, today).fills);
+        set_fills(&d, false).unwrap();
+        assert!(!budget(&d, today).fills);
+        set_fills(&d, true).unwrap();
+        assert!(budget(&d, today).fills);
     }
 
     #[test]

@@ -101,12 +101,13 @@ class DesktopBudgetTest {
         check(n.isPristine()) { "nothing made before Start, so a backup can still be restored" }
         rule.onNodeWithTag("firstBalance").performTextInput("1000")
         rule.onNodeWithTag("firstStart").performClick()
-        waitFor("available")
+        waitFor("inAccounts")
         val list = n.lists().single()
         var b = n.budget(list.id, today())
         check(b.accounts.single().balance == 100_000L && b.available == 100_000L) { b.toString() }
         check(b.envelopes.isNotEmpty() && b.envelopes.all { it.balance == 0L })
-        check(shown("fillHint")) { "a new budget says what to do first" }
+        // user feedback 2026-12-01: filling is optional, so a new budget doesn't push it; it fills from the first Fill
+        check(!b.fills && !shown("fillHint") && !shown("available")) { "a new budget doesn't ask to fill" }
         shot("1-first")
 
         // Fill: "Monthly amount" fills every envelope by its monthly share; Left in Available follows.
@@ -122,6 +123,8 @@ class DesktopBudgetTest {
         val need = 10_000L * b.envelopes.size
         check(b.envelopes.all { it.balance == 10_000L }) { b.envelopes.toString() }
         check(b.available == 100_000L - need) { "${b.available} vs ${100_000L - need}" }
+        check(b.fills) { "the first fill turns setting money aside on" }
+        waitFor("available")
         check(!shown("fillHint"))
 
         // Spent: amount, what for, one envelope; it comes out of that envelope and the account.
@@ -186,6 +189,39 @@ class DesktopBudgetTest {
         rule.onNodeWithTag("secAccounts").performClick()
         waitFor("acctTotal")
         shot("6-accounts")
+    }
+
+    /**
+     * User feedback 2026-12-01 (Sobres 1.0.6): "que no sea obligatorio pasar plata a los sobres ... y que cuando se
+     * gasta plata de un sobre eso se descuente del total de la cuenta". Without any fill, a spend lowers the account
+     * total shown on top, and the envelope shows what is left of its month instead of a red negative; the menu turns
+     * filling on and off.
+     */
+    @Test
+    fun spendingWithoutFilling() {
+        val n = node()
+        val list = n.createList(null, "Home")
+        val bank = n.setAccount(list.id, null, "Bank", "bank", 50_000)
+        val food = n.setEnvelope(list.id, null, "Food", 40_000, "m", null, "")
+        rule.setContent { SobresApp(n) }
+        waitFor("inAccounts")
+        n.setTx(list.id, null, TxEdit("exp", today(), 2_500, bank, "", "Market", "", listOf(PartItem(food, "", 2_500))))
+        val b = n.budget(list.id, today())
+        val total = b.accounts.sumOf { it.balance }
+        check(total == 50_000L - 2_500L) { "pinned: a spend comes off the account total: $total" }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("inAccounts") and hasText(money(total, b.currency)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val e = b.envelopes.single()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("bal-Food") and hasText(money(e.amount - e.spentMonth, b.currency)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        check(shown("limit-Food") && !shown("available") && !shown("fillHint")) { "pinned: no fill asked for, no negative envelope" }
+        shot("7-no-fill")
+        rule.onNodeWithTag("listMenu").performClick()
+        rule.onNodeWithTag("fillMode").performClick()
+        waitFor("available")
+        check(n.budget(list.id, today()).fills && !shown("limit-Food"))
+        rule.onNodeWithTag("listMenu").performClick()
+        rule.onNodeWithTag("fillMode").performClick()
+        gone("available")
+        check(!n.budget(list.id, today()).fills)
     }
 
     @Test
@@ -257,6 +293,9 @@ class DesktopBudgetTest {
             // pinned: UI-SPEC "Words" (Sobre, Sin repartir (U-S3), Llenar) and the first-launch names
             rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("title") and hasText("Mi presupuesto"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("firstStart").performClick()
+            waitFor("inAccounts")
+            check(rule.onAllNodes(hasText("En tus cuentas"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+            n.setFills(n.lists().single().id, true)
             waitFor("available")
             check(rule.onAllNodes(hasText("Sin repartir"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
             check(rule.onAllNodes(hasText("Llenar"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())

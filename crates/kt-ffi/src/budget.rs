@@ -46,6 +46,8 @@ pub struct BudgetView {
     pub accounts: Vec<AccountItem>,
     pub available: i64,
     pub monthly_need: i64,
+    /// Envelopes hold money set aside (Fill); off = they are spending limits per month (kt_tasks Budget::fills).
+    pub fills: bool,
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -237,6 +239,7 @@ impl KtNode {
             currency: v.currency,
             available: v.available,
             monthly_need: v.monthly_need,
+            fills: v.fills,
         })
     }
 
@@ -365,6 +368,14 @@ impl KtNode {
     pub fn set_currency(&self, list_id: String, currency: String) -> Result<(), KtError> {
         let l = self.list(&list_id)?;
         self.app.edit(&l, |d| b::set_currency(d, &currency)).map_err(fail)?;
+        self.notify();
+        Ok(())
+    }
+
+    /// Set money aside in envelopes (Fill) or use them as spending limits, for everyone in the budget.
+    pub fn set_fills(&self, list_id: String, on: bool) -> Result<(), KtError> {
+        let l = self.list(&list_id)?;
+        self.app.edit(&l, |d| b::set_fills(d, on)).map_err(fail)?;
         self.notify();
         Ok(())
     }
