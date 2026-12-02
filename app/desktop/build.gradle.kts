@@ -23,7 +23,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "Sobres"
-            packageVersion = "1.0.6"
+            packageVersion = "1.0.7"
             vendor = "Juris Games"
             description = "Shared envelope budget, no accounts, no servers"
             // JNA needs sun.misc.Unsafe; the rest is Compose's default runtime.
