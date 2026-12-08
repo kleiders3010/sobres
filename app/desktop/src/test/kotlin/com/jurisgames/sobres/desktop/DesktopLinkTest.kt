@@ -49,7 +49,8 @@ class DesktopLinkTest {
         desk.createList(null, "Desk notes")
         val words = phone.linkCode().link // pasted as a link (the words work the same)
         check(words.startsWith("https://apps.jurisgames.com/sobres/link#")) { words }
-        phone.syncNow() // the link record goes out
+        // No phone.syncNow() here on purpose: showing the code must put it out by itself (2026-12-08, a phone in the
+        // background before its next round never published it).
 
         rule.setContent { SobresApp(desk) }
         rule.onNodeWithTag("linkThis").performClick()

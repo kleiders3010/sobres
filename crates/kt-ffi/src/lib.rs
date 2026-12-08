@@ -1924,8 +1924,12 @@ impl KtNode {
     }
 
     /// A link code for adding another device to this account (valid a few hours).
-    pub fn link_code(&self) -> Result<InviteInfo, KtError> {
+    pub fn link_code(self: Arc<Self>) -> Result<InviteInfo, KtError> {
         let (code, expires_ms) = self.app.create_link_code().map_err(fail)?;
+        // Out on every layer now, as invite() does: until the next round the new device can't find it
+        // (2026-12-08, Rastro's link found nothing for 25 min).
+        let me = self.clone();
+        self.rt.spawn(async move { me.publish_invites().await });
         Ok(self.invite_info(&code, CodeKind::Link, expires_ms))
     }
 
