@@ -95,27 +95,37 @@ pub async fn publish(syncer: &Arc<Syncer>, layers: &InviteLayers, names: &(dyn F
     if let Some(l) = &layers.lan {
         l.set_extra(pubs.iter().map(|(k, v)| (tag16(k), v.clone())).collect());
     }
-    for (lookup, sealed) in &pubs {
-        if let Some(d) = &layers.dht {
-            if d.put_value(dht_seed(lookup), sealed).await {
-                report.dht += 1;
+    // Every record on every layer at once: one after another, a slow DHT put held the Nostr copy (the one a new device
+    // finds first) back until Android cut the backgrounded app's round short, and the PC found no link code
+    // (2026-12-09, Kleider: "having to leave Hoy on screen is a weakness of the system").
+    let one = |lookup: [u8; 32], sealed: Vec<u8>| async move {
+        let nostr_f = async {
+            let (Some(n), Some(keys)) = (&layers.nostr, nostr_keys(&lookup)) else { return false };
+            let t = hex::encode(tag16(&lookup));
+            let content = base64::engine::general_purpose::STANDARD.encode(&sealed);
+            match EventBuilder::new(Kind::Custom(INVITE_KIND), content).tags([Tag::identifier(t.clone()), Tag::hashtag(t)]).finalize(&keys) {
+                Ok(ev) => n.publish_on(&lookup, ev).await > 0,
+                Err(_) => false,
             }
-        }
-        if let Some(h) = &layers.helpers {
-            let w = SlotWrite { topic: *lookup, writer_seed: writer_seed(lookup), blob: sealed.clone() };
-            if matches!(h.write(&w).await, crate::mailbox::WriteOutcome::Stored { .. }) {
-                report.helpers += 1;
+        };
+        let helpers_f = async {
+            let Some(h) = &layers.helpers else { return false };
+            let w = SlotWrite { topic: lookup, writer_seed: writer_seed(&lookup), blob: sealed.clone() };
+            matches!(h.write(&w).await, crate::mailbox::WriteOutcome::Stored { .. })
+        };
+        let dht_f = async {
+            match &layers.dht {
+                Some(d) => d.put_value(dht_seed(&lookup), &sealed).await,
+                None => false,
             }
-        }
-        if let (Some(n), Some(keys)) = (&layers.nostr, nostr_keys(lookup)) {
-            let t = hex::encode(tag16(lookup));
-            let content = base64::engine::general_purpose::STANDARD.encode(sealed);
-            if let Ok(ev) = EventBuilder::new(Kind::Custom(INVITE_KIND), content).tags([Tag::identifier(t.clone()), Tag::hashtag(t)]).finalize(&keys) {
-                if n.publish_on(lookup, ev).await > 0 {
-                    report.nostr += 1;
-                }
-            }
-        }
+        };
+        tokio::join!(nostr_f, helpers_f, dht_f)
+    };
+    let done = futures_util::future::join_all(pubs.iter().map(|(l, s)| one(*l, s.clone()))).await;
+    for (n, h, d) in done {
+        report.nostr += n as usize;
+        report.helpers += h as usize;
+        report.dht += d as usize;
     }
     report
 }

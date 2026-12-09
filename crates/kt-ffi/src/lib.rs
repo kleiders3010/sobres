@@ -1083,6 +1083,9 @@ impl KtNode {
         // First, so a new recovery invite goes out with this same round.
         self.backup_if_due();
         kt_net::relays::maintain(&net.syncer, &net.nostr, &net.relays).await;
+        // Open invites and link codes first: a round cut short in the background (leaving the app) still put them out;
+        // last in the round, after DHT and peer rounds, they often never went (2026-12-09).
+        self.publish_invites().await;
         if let Some((h, dir)) = &net.helpers {
             kt_net::helper_dir::maintain_with_dht(&net.syncer, h, &net.nostr, dir, net.dht.as_deref()).await;
         }
@@ -1101,7 +1104,6 @@ impl KtNode {
             let pr = p.sync_round().await;
             peers = pr.peers_reached as u32;
         }
-        self.publish_invites().await;
         let (mut joined, lookups_given_up) = self.retry_lookups().await;
         joined.extend(self.app.with(|r| r.settle_joins()).into_iter().map(|p| p.group_name));
         let _ = self.app.settle_account();
