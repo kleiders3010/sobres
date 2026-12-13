@@ -59,7 +59,12 @@ fn usage() -> &'static str {
   helper-relay [--port P] [--token T]  run a helper iroh relay (no --home needed)"
 }
 
+/// The tag this app's kt-ffi sets (KtNode::start): codes are derived with it, so a CLI without it looks for every code
+/// under another name and never finds the app's link codes or invites (2026-12-13: Rastro's Hoy link failed for 5 days).
+const APP_TAG: &str = "sobres";
+
 fn main() {
+    kt_engine::invite::set_app_tag(APP_TAG);
     if std::env::args().any(|a| a == "--kt-import-worker") {
         kt_engine::sandbox::worker_main();
     }
@@ -563,4 +568,15 @@ fn run() -> Result<()> {
         _ => bail!("{}", usage()),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod app_tag_tests {
+    /// The CLI derives codes exactly as the app does: the same app tag as kt-ffi's KtNode::start.
+    #[test]
+    fn cli_app_tag_matches_the_app() {
+        let ffi = include_str!("../../kt-ffi/src/lib.rs");
+        let want = format!("set_app_tag(\"{}\")", super::APP_TAG);
+        assert!(ffi.contains(&want), "kt-ffi does not call {want}: the CLI would look for codes under another name");
+    }
 }
